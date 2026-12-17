@@ -60,3 +60,10 @@ header img{width:auto}
   html.chat-open,html.chat-open body{overflow:hidden}
   html.chat-open #chatBtn,html.chat-open .wa{display:none!important}
 }
+
+/* chat v2.1: compact on phones */
+@media(max-width:600px){
+  #chatHead{padding:10px 14px}#chatHead span{font-size:11.5px;white-space:nowrap}
+  .quick{display:flex;flex-wrap:nowrap;overflow-x:auto;max-height:none;padding:8px 10px;gap:6px;-webkit-overflow-scrolling:touch}
+  .quick button{flex:none;white-space:nowrap}
+}

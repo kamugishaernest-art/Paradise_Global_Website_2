@@ -284,19 +284,33 @@ function handle(q,action){
   }
 
   // not in an order
-  if(action==='#quote'){startOrder('');return;}
-  if(action){var a=faqAnswer(action.slice(1));if(a){bot(a,menuChips());return;}}
+  var offer=chat.offer;chat.offer=null;   // what the bot last offered a quote for
+  if(action==='#quote'){startOrder(offer||'');return;}
+  if(action){var a=faqAnswer(action.slice(1));if(a){bot(a,action==='#services'?serviceChips():menuChips());return;}}
+  // short replies to the bot's last question: "yes", "yes, for a birthday flier", "no"
+  var yes=/^(yes|yeah|yea|yep|yup|ok|okay|sure|please|of course|definitely|go ahead|weewaawo|yee|kale)\b[\s.,!]*/i;
+  var no=/^(no|nope|not now|later|no thanks|nedda)\b/i;
+  if(yes.test(lq)){var rest=q.replace(yes,'').trim();
+    startOrder(findProduct(rest.toLowerCase())?rest:(offer||rest));return;}
+  if(no.test(lq)&&!findProduct(lq)){bot(chat.lang==='en'?'No problem! 🙂 Anything else I can help with?':'Kale! 🙂 Waliwo ekirala kye nnyinza okukuyamba?',menuChips());return;}
   var product=findProduct(lq),qty=findQty(lq);
   var priceQ=hasWord(lq,['price','prices','cost','costs','how much','charge','rate','rates','bisale','ebisale','ssente','sente','mmeka','muwendo','omuwendo']);
   var orderWords=hasWord(lq,['order','quote','quotation','i want','i need','we need','we want','make for me','print for me','njagala','twagala','kulagira','okulagira','kunkolera','tukukolele']);
   // "how much are 100 T-shirts?" / "I need 30 A5 flyers" -> start a quote with what we know
   if(product&&(qty||orderWords||priceQ)){startOrder(q);return;}
   if(orderWords&&!priceQ&&!hasWord(lq,['talk','person','human','call','muntu','yogera'])){startOrder(q);return;}
+  // just a product name, e.g. "Design" or "birthday flyers" -> go straight to the quote
+  if(product&&!/\?$/.test(q)&&!hasWord(lq,['do you','can you','mukola','musobola'])){startOrder(q);return;}
   var ans=faqAnswer(lq);
-  if(ans){bot(ans,menuChips());return;}
-  if(product){bot((chat.lang==='en'?'Yes, we make <b>'+product+'</b>. Would you like a free quote?':'Yee, tukola <b>'+product+'</b>. Oyagala quote ku bwereere?'),[[c.quote,'#quote'],[c.prices,'#prices'],[c.human,'#human']]);return;}
-  bot(t().notUnderstood,menuChips());
+  if(ans){bot(ans,FAQ.services&&hasWord(lq,FAQ.services)?serviceChips():menuChips());return;}
+  if(product){chat.offer=q;
+    bot(chat.lang==='en'?'Yes, we can help with <b>'+esc(product)+'</b>! 🙂 Would you like a free quote? It takes under a minute.'
+      :'Yee, tukola <b>'+esc(product)+'</b>! 🙂 Oyagala quote ku bwereere?',
+      [[chat.lang==='en'?'✅ Yes, get a quote':'✅ Weewaawo','#quote'],[c.prices,'#prices'],[c.human,'#human']]);return;}
+  bot(t().notUnderstood,[[c.quote,'#quote'],[c.human,'#human'],[c.services,'#services'],[c.prices,'#prices']]);
 }
+/* buttons shown after "Services": tapping one starts a quote for it */
+function serviceChips(){var c=t().chips;return [[c.tshirts],[c.flyers],[c.banners],[c.cards],[c.stickers],[c.books],[chat.lang==='en'?'Design':'Dizayini'],[c.human,'#human']];}
 
 function startOrder(firstText){
   chat.lead=newLead();chat.editing=false;chat.sent=false;chat._acked=false;chat._partialSent=false;
@@ -309,7 +323,10 @@ function absorbNeed(text){
   if(p&&!L.product) L.product=p;
   if(q&&!L.qty) L.qty=q;
   if(d&&!L.deadline) L.deadline=tidyDeadline(d);
-  var cleaned=text.replace(/^(hi|hello|hey|please|pliz|pls)[,!\s]*/i,'')
+  var cleaned=text.replace(/^(hi|hello|hey|please|pliz|pls|yes|yeah|ok|okay|sure)\b[,.!\s]*/i,'')
+    .replace(/^(do|can|could|will|would)\s+(you|u)\s+(also\s+)?(do|make|print|design|brand|offer|supply|sell|have|help with)?\s*/i,'')
+    .replace(/^(mukola|musobola okukola|mulina)\s+/i,'')
+    .replace(/^(for|a|an)\s+(a\s+|an\s+)?/i,'')
     .replace(/^(i|we)\s+(want|need|would like)\s+(to\s+(order|print|make)\s+)?/i,'')
     .replace(/^(njagala|twagala|nsaba|mbadde njagala)\s+(okulagira\s+)?/i,'')
     .replace(/^(how much (is|are|for|does|do)|price of|cost of|prices? for)\s+/i,'');
@@ -324,7 +341,7 @@ function nextStep(){
   var L=chat.lead;
   if(chat.editing){chat.editing=false;return confirmStep();}
   if(!L.need||!(L.product||L.need.length>2)) return ask('need');
-  if(!L.qty) return ask('qty');
+  if(!L.qty&&L.product!=='design') return ask('qty');
   if(!L.deadline) return ask('deadline');
   if(!L.name) return ask('name');
   if(!L.phone) return ask('phone');
